@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1226">
+<title>חזיון הנרות במרסבא</title>
+<meta name="description" content="מפה חיה, מסלולי ג'יפים, נקודת צפייה וטיפים לחזיון הנרות במנזר מרסבא">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@600;700&family=Assistant:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday travel, a night pilgrimage in the desert
+   IDEA a hand-inked desert route card, like the ones jeep convoys hand out at the briefing
+   PICTURE schematic route map: Route 1 down to the Kidron canyon, two jeep routes, monastery, candle cliff
+   COLOUR night indigo ground, sandstone ochre for the land, candle amber accent, red for no-go
+   TYPE Frank Ruhl Libre (Hebrew book lettering) + Assistant
+   LAYOUT title band, map full width, then where-to-stand section with canyon cut, then cards */
+:root{color-scheme:dark;--bg:#0f1226;--panel:#171b36;--ink:#efe9dc;--mute:#b9b2a3;--sand:#c9a46a;--candle:#ffb43a;--route:#ff7a2f;--route2:#6fc3ff;--no:#e5484d;--line:#2b3060}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 Assistant,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2{font-family:"Frank Ruhl Libre",Georgia,serif;line-height:1.1;margin:0 0 12px}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3.2vw,34px)}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 10px}
+.lead{font-size:18px;color:var(--mute);max-width:68ch}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin-top:20px}
+.fact{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.fact b{display:block;font-size:22px;color:var(--candle);white-space:nowrap}
+.fact span{color:var(--mute);font-size:15px}
+.mapbox{overflow-x:auto;background:#0b0e1e;border:1px solid var(--line);border-radius:12px}
+.mapbox svg{display:block;width:100%;min-width:680px;height:auto}
+svg{direction:ltr}
+svg text{font-family:Assistant,sans-serif;paint-order:stroke;stroke:#0b0e1e;stroke-width:4px;fill:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-size:15px;color:var(--mute)}
+.legend i{display:inline-block;width:26px;height:4px;border-radius:2px;vertical-align:middle;margin-left:6px}
+.note{font-size:15px;color:var(--mute);margin-top:8px}
+.two{display:grid;gap:24px}
+@media(min-width:820px){.two{grid-template-columns:1fr 1fr;align-items:start}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.card ol,.card ul{margin:0;padding-right:20px;padding-left:0}
+.card li{margin-bottom:6px}
+.tag{display:inline-block;font-size:14px;font-weight:700;padding:2px 10px;border-radius:20px;margin-bottom:8px}
+.a{background:var(--route);color:#1a0d00}.b{background:var(--route2);color:#04182a}
+.sched{display:grid;grid-template-columns:max-content 1fr;gap:10px 18px}
+.sched dt{font-family:"Frank Ruhl Libre",serif;font-size:26px;color:var(--candle);line-height:1;white-space:nowrap}
+.sched dd{margin:0;padding-top:3px}
+.warn{border-color:#6b2a2e;background:#24141f}
+.warn h3{color:#ff8b8f}
+.cut svg{width:100%;height:auto;display:block}
+a{color:var(--candle)}
+.src{font-size:15px;color:var(--mute);padding-right:20px;padding-left:0}
+.src li{margin-bottom:4px;overflow-wrap:anywhere}
+.ltr{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+
+#map{height:min(78vh,720px);min-height:440px;border-radius:12px;border:1px solid var(--line);background:#e8e4da}
+.lbl{overflow:visible}
+.lbl span{position:absolute;display:inline-block;background:#fff;color:#111;font:600 13px/1.25 Assistant,sans-serif;padding:3px 7px;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.35);white-space:nowrap;text-align:right}
+.lbl.sl span{transform:translate(12px,-50%)}
+.lbl.sr span{transform:translate(calc(-100% - 12px),-50%)}
+.lbl.sc span{transform:translate(-50%,-50%)}
+.lbl small{font-weight:400;color:#444}
+.lbl.star span{background:#ffd54a}
+.lbl.hot span{background:#ff6a1a;color:#fff}.lbl.hot small{color:#fff}
+.lbl.bad span{background:#e5484d;color:#fff}.lbl.bad small{color:#fff}
+.lbl.candle span{background:#1b1730;color:#ffb43a}
+.glow{filter:blur(4px)}
+.leaflet-container{font-family:Assistant,sans-serif}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.btn{display:inline-block;background:var(--candle);color:#1a0d00;font-weight:700;padding:10px 16px;border-radius:10px;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--candle);border:1px solid var(--candle)}
+.mapbtn{display:flex!important;align-items:center;justify-content:center;width:40px;height:40px;background:#fff;color:#222;cursor:pointer}
+.mapbtn.on{color:#1f8fff}
+.mapbtn.follow{background:#1f8fff;color:#fff}
+.status{background:rgba(255,255,255,.95);color:#111;font:14px/1.4 Assistant,sans-serif;padding:8px 12px;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.4);max-width:min(88vw,420px);text-align:right}
+.status.warn{background:#ffe1e1;border:2px solid #e5484d}
+body.fs #map{position:fixed;inset:0;z-index:1000;height:100%!important;min-height:0;border-radius:0;border:0}
+.leaflet-control-layers{text-align:right;direction:rtl;font:14px Assistant,sans-serif}
+</style>
+
+</head>
+<body>
+<div dir="rtl" lang="he">
+<header class="band"><div class="wrap">
+<h1>חזיון הנרות במרסבא בג'יפ</h1>
+<p class="lead">בכל דצמבר נזירי מנזר מרסבא והבדואים מהסביבה מדליקים מאות נרות במערות ובגומחות של המצוק שמול המנזר, מעבר לנחל קדרון. התצפית הכי יפה היא מהצד של המנזר (מערב), כשמסתכלים מזרחה אל המצוק המואר.</p>
+<div class="facts">
+<div class="fact"><b>חמישי, 17.12.2026</b><span>הלילה המרכזי (ערב חג סבאס הקדוש, 5 בדצמבר בלוח היוליאני)</span></div>
+<div class="fact"><b>16–19.12</b><span>נרות דולקים גם בימים שסביב, פחות בקצוות</span></div>
+<div class="fact"><b>≈16:40</b><span>שקיעה; הנרות נדלקים עם רדת החשכה</span></div>
+<div class="fact"><b>14:00–15:00</b><span>שעת הגעה מומלצת, לפני הפקקים והחושך</span></div>
+</div>
+</div></header>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>מפה חיה</h2>
+<div id="map" dir="ltr" role="region" aria-label="מפה חיה עם מסלולי הג'יפים למרסבא"></div>
+<div class="tools">
+<a class="btn" href="https://waze.com/ul?ll=31.7866,35.4318&amp;navigate=yes">ניווט ב-Waze לנבי מוסא</a>
+<a class="btn ghost" href="mar-saba-routes.gpx" download>הורדת המסלולים (GPX)</a>
+</div>
+<div class="legend">
+<span><i style="background:var(--route)"></i>מסלול א': נבי מוסא, 22.6 ק"מ (מומלץ)</span>
+<span><i style="background:var(--route2)"></i>מסלול ב': קדר, 8 ק"מ (שיירות, קשה יותר)</span>
+<span><i style="background:var(--no)"></i>המסלול ש-Waze בוחר לרכב: דרך אל-עובידיה, שטח A. לא לנסוע בו</span>
+</div>
+<p class="note"><b>המיקום שלי:</b> לוחצים על כפתור המיקום במפה ומאשרים גישה למיקום. המפה תעקוב אחריכם; אם גוררים אותה, המעקב נעצר, ולחיצה נוספת מחזירה אותו. בפס התחתון רואים את המרחק למנזר ולמסלול הקרוב. <b>החלפת מפה:</b> כפתור השכבות בפינה מחליף בין מפת דרכים, טופוגרפית ולוויין.</p>
+<p class="note"><b>בלי קליטה:</b> הדף שומר את עצמו ואת אריחי המפה שכבר ראיתם. לפני היציאה, כשיש אינטרנט, פתחו את המפה ועברו בזום על כל המסלול בשכבה שתרצו להשתמש בה. המסלולים חושבו על דרכי העפר של OpenStreetMap ותואמים לתיאורי הטיולים, אבל לא נבדקו בשטח.</p>
+</div></section>
+
+<section class="band" style="background:#141835"><div class="wrap two">
+<div>
+<h2>איפה לעמוד</h2>
+<p>הנרות נמצאים על המצוק ה<b>מזרחי</b>, מול המנזר. מהתצפית המזרחית עומדים בעצם מעליהם ורואים מעט. צריך לרדת לקדרון, לחצות את הגשר ולעלות לצד של המנזר (מערב); משם כל המצוק זוהר מעבר לקניון.</p>
+<p>נקודות טובות: המדרון ממש מתחת לחומות המנזר, האזור שליד מגדל הנשים (נשים לא נכנסות למנזר אבל יכולות לצפות משם), או החניה המערבית הפחות עמוסה שתיארו קבוצות 4x4.</p>
+<p class="note">ג'יפ מגיע כמעט עד התצפית; רכב רגיל חונה באמצע העלייה וממשיך ברגל עד כשעה. בלילות האירוע מכוונים מקומיים באפודים זוהרים מסדרים חניה ומצפים לטיפ. לא לחנות בחניה הראשונה שבערוץ הנחל: היא רחוקה ונתקעת ביציאה.</p>
+</div>
+<div class="cut"><svg viewBox="0 0 520 300" role="img" aria-label="חתך של הקניון">
+<rect width="520" height="300" fill="#0f1226"/>
+<path d="M0 70 L120 80 L170 150 L200 250 L250 270 L290 250 L320 140 L360 60 L520 50 V300 H0Z" fill="#5a4930"/>
+<path d="M0 70 L120 80 L170 150 L200 250 L250 270 L210 250 L180 155 L130 95 L0 90Z" fill="#7c6440"/>
+<rect x="110" y="62" width="40" height="22" fill="var(--sand)"/><text x="70" y="52" font-size="15">מרסבא (מערב)</text>
+<g fill="var(--candle)"><circle cx="300" cy="230" r="3"/><circle cx="306" cy="200" r="3"/><circle cx="312" cy="172" r="3"/><circle cx="318" cy="150" r="3"/><circle cx="330" cy="120" r="3"/><circle cx="340" cy="100" r="3"/><circle cx="322" cy="190" r="3"/><circle cx="335" cy="140" r="3"/></g>
+<text x="350" y="160" font-size="15" fill="var(--candle)">נרות במערות המצוק</text>
+<circle cx="170" cy="140" r="7" fill="#fff"/><text x="60" y="178" font-size="15">★ אתם</text>
+<path d="M178 140 L300 170" stroke="#fff" stroke-dasharray="4 4"/>
+<circle cx="400" cy="56" r="6" fill="#888"/><text x="380" y="40" font-size="14" fill="var(--mute)">תצפית מזרחית</text>
+<text x="222" y="292" font-size="14" fill="#7fb9dc">קדרון</text>
+</svg></div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+<div class="card">
+<span class="tag a">מסלול א' · מומלץ</span>
+<h3>כביש 1 ← נבי מוסא ← בקעת הורקניה</h3>
+<ol>
+<li>כביש 1 מירושלים לכיוון ים המלח; לפנות לנבי מוסא.</li>
+<li>לעבור את המתחם ואת הבסיס הצבאי, ולחצות את גשר נחל אוג.</li>
+<li>לנסוע כ-12 ק"מ דרומה בדרך המדבר הראשית דרך בקעת הורקניה.</li>
+<li>לפנות ימינה (מערבה) בשלט הקטן "גיחון מאסף ביו"; דרך עפר לא מסומנת, כ-6.6 ק"מ עד חציית הקדרון מצפון למנזר (בדרך עוברים את התצפית המזרחית).</li>
+<li>אחרי החצייה, כ-2 ק"מ דרומה לאורך הגדה המערבית עד המנזר. סה"כ כ-23 ק"מ מכביש 1.</li>
+</ol>
+<p class="note">הדרך עוברת בשטח אש. אם השער ליד הבסיס נעול, לא לעבור. לפי חלק מהמדריכים באמצע השבוע צריך תיאום עם צה"ל; לבדוק לפני היציאה.</p>
+</div>
+<div class="card">
+<span class="tag b">מסלול ב' · למנוסים</span>
+<h3>קדר ← דרכי עפר דרומה ← מרסבא מערב</h3>
+<p>כ-8 ק"מ של דרכי עפר מקדר דרומה, ישר לגדה המערבית של המנזר. שיירת 4x4.co.il בדצמבר 2025 יצאה מקדר בשביל האדום ואחר כך בשחור; הדרך חזרה למישור אדומים תוארה כ"ניווט לילי קשוח". לנסוע בשיירה עם קשר, לא לבד.</p>
+<p class="note">בונוס: עצירת קפה על ג'בל מונטאר, הנקודה הגבוהה באזור, עם תצפית עד ים המלח.</p>
+</div>
+</div></section>
+
+<section class="band" style="background:#141835"><div class="wrap two">
+<div>
+<h2>תכנית ליום</h2>
+<dl class="sched">
+<dt>12:30</dt><dd>יציאה מאזור ירושלים, תדלוק; הורדת לחץ אוויר בתחילת השטח.</dd>
+<dt>14:00</dt><dd>על הדרך. עצירה אפשרית בהורקניה או בג'בל מונטאר.</dd>
+<dt>15:00</dt><dd>חניה, הליכה דרך הגשר ובחירת מקום בצד המערבי כשעוד אור.</dd>
+<dt>16:40</dt><dd>שקיעה. הנרות מופיעים בגומחות לאורך הדמדומים.</dd>
+<dt>17:30</dt><dd>שיא הזוהר. להישאר שעה-שעתיים; בדוכנים יש סחלב, קפה וכנאפה.</dd>
+<dt>19:00</dt><dd>יציאה בשיירה או להמתין שהפקק יתפזר; הדרכים צרות ודו-סטריות.</dd>
+</dl>
+</div>
+<div class="card warn">
+<h3>בטיחות וכללים</h3>
+<ul>
+<li>לעולם לא לנסוע אחרי אפליקציית ניווט דרך אל-עובידיה או כפרים אחרים בשטח A.</li>
+<li>לנסוע עם לפחות עוד רכב 4x4 אחד; להוריד מפות אופליין; הקליטה חלשה.</li>
+<li>לצפות למאות רכבים; סבלנות בעלייה, בלי עקיפות.</li>
+<li>לא לגעת במי הקדרון (יש בהם ביוב).</li>
+<li>למנזר נכנסים גברים בלבד, בלבוש צנוע. ביום החג עצמו ייתכן שהמנזר סגור למבקרים.</li>
+<li>לבדוק את המצב הביטחוני וסגירות דרכים באותו יום.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+<div class="card">
+<h3>מה להביא</h3>
+<ul>
+<li>פנס ראש ופנס רזרבי לכל אחד; אין חשמל במקום.</li>
+<li>שכבות חמות: במדבר יורד לכ-8–10 מעלות אחרי החשכה.</li>
+<li>מים, אוכל ותרמוס עם שתייה חמה; אין שירותים.</li>
+<li>מצלמה וחצובה (חשיפה ארוכה, ISO 1600–3200, 5–15 שניות).</li>
+<li>ציוד חילוץ, קומפרסור, מיכל מלא, מכשירי קשר לשיירה.</li>
+<li>מזומן לטיפים בחניה ולדוכנים.</li>
+</ul>
+</div>
+<div class="card">
+<h3>עוד רעיונות</h3>
+<ul>
+<li>להגיע ב-16 או ב-18 בדצמבר: פחות עומס, ועדיין הרבה נרות.</li>
+<li>לבקר במנזר ביום רגיל ולראות אותו מבפנים (גברים, 09:00–14:00, לא ברביעי ושישי).</li>
+<li>להפוך את זה לסופ"ש: לינה בחאן ארץ המרדפים ליד נבי מוסא, בקליה או בחופי צפון ים המלח.</li>
+<li>תוספות ליום: שרידי הורקניה, התצפית מג'בל מונטאר, נחל אוג.</li>
+<li>להצטרף לשיירת ג'יפים מאורגנת (בערך 400 ₪ לג'יפ) אם זו נסיעת הלילה הראשונה שלכם במדבר.</li>
+</ul>
+</div>
+</div>
+<div class="wrap" style="margin-top:28px">
+<h3>מקורות</h3>
+<ul class="src">
+<li><a href="https://www.4x4.co.il/article/17461">4x4.co.il: שיירה בדצמבר 2025 (שביל אדום מקדר)</a></li>
+<li><a href="https://www.4x4.co.il/article/16877">4x4.co.il: סיכום טיול 17/12/2024</a></li>
+<li><a href="https://www.gocamping.co.il/articles/%D7%98%D7%99%D7%95%D7%9C-%D7%90%D7%9C-%D7%97%D7%92-%D7%94%D7%90%D7%95%D7%A8-%D7%91%D7%9E%D7%A8%D7%A1%D7%91%D7%90-%D7%94%D7%9E%D7%93%D7%A8%D7%99%D7%9A-%D7%94%D7%9E%D7%9C%D7%90/">גו קמפינג: המדריך המלא (מסלול נבי מוסא)</a></li>
+<li><a href="https://familytrips.co.il/%D7%9E%D7%A0%D7%96%D7%A8-%D7%9E%D7%A8%D7%A1%D7%91%D7%90-%D7%97%D7%92-%D7%94%D7%A0%D7%A8%D7%95%D7%AA-%D7%A9%D7%9E%D7%90%D7%99%D7%A8%D7%99%D7%9D-%D7%90%D7%AA-%D7%94%D7%9E%D7%93%D7%91%D7%A8/">בשביל המשפחה: חג הנרות</a></li>
+<li><a href="https://travel.walla.co.il/item/3477257">וואלה תיירות: חג מרסבא</a></li>
+</ul>
+<p class="note">שעת השקיעה, התכנית והמיקומים במפה משוערים. המקורות חלוקים בכמה פרטים (אורך הדרך, תיאום עם צה"ל), אז כדאי לוודא לפני היציאה.</p>
+</div></section>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="routes.js"></script>
+<script>
+{
+const R=window.ROUTES;
+const el=document.getElementById('map');
+if(!window.L||!R){el.innerHTML='<p style="padding:20px;color:#111">המפה לא נטענה. בדקו חיבור לאינטרנט ורעננו.</p>';}
+else{
+const map=L.map(el,{zoomControl:true,tap:true}).setView([31.745,35.37],12);
+const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:'anonymous',attribution:'© OpenStreetMap contributors'});
+const topo=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,subdomains:'abc',crossOrigin:'anonymous',attribution:'© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)'});
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,crossOrigin:'anonymous',attribution:'Imagery © Esri, Maxar, Earthstar Geographics'});
+const layers={'מפת דרכים':osm,'טופוגרפית (דרכי עפר)':topo,'לוויין':sat};
+let saved='מפת דרכים';
+try{saved=localStorage.getItem('marsaba-layer')||saved;}catch(e){}
+(layers[saved]||osm).addTo(map);
+map.on('baselayerchange',e=>{try{localStorage.setItem('marsaba-layer',e.name);}catch(err){}});
+
+const bad=L.polyline(R.bad,{color:'#e5484d',weight:5,dashArray:'6 8',opacity:.9});
+const ra=L.layerGroup([L.polyline(R.a,{color:'#fff',weight:10,opacity:.8}),L.polyline(R.a,{color:'#ff6a1a',weight:6})]);
+const rb=L.layerGroup([L.polyline(R.b,{color:'#fff',weight:9,opacity:.8}),L.polyline(R.b,{color:'#1f8fff',weight:5,dashArray:'12 8'})]);
+bad.addTo(map);ra.addTo(map);rb.addTo(map);
+
+const P=R.p;
+L.circleMarker(P.cliff,{radius:22,stroke:false,fillColor:'#ffb43a',fillOpacity:.55,className:'glow'}).addTo(map);
+const labels=L.layerGroup().addTo(map);
+const lab=(pt,html,cls,side)=>L.marker(pt,{interactive:false,icon:L.divIcon({className:'lbl '+(cls||'')+' s'+(side||'c'),html:'<span dir="rtl">'+html+'</span>',iconSize:[0,0],iconAnchor:[0,0]})}).addTo(labels);
+const dot=(pt,c)=>L.circleMarker(pt,{radius:7,color:'#111',weight:2,fillColor:c,fillOpacity:1}).addTo(map);
+dot(P.junc,'#ddd');dot(P.nm,'#c9a46a');dot(P.turn,'#ff6a1a');dot(P.cross,'#fff');dot(P.kedar,'#1f8fff');dot(P.muntar,'#c9a46a');dot(P.mon,'#ffd54a');
+lab(P.junc,'צומת נבי מוסא (כביש 1)','','l');
+lab(P.nm,'נבי מוסא','','l');
+lab(P.turn,'ימינה בשלט "גיחון מאסף ביו"<br><small>12.4 ק"מ מנבי מוסא</small>','hot','l');
+lab(P.cross,'חציית הקדרון<br><small>6.6 ק"מ מהפנייה</small>','','l');
+lab(P.mon,'★ מרסבא: לצפות מכאן<br><small>2 ק"מ מהחצייה</small>','star','r');
+lab(P.cliff,'מצוק הנרות','candle','l');
+lab(P.kedar,'קדר (מסלול ב\')','','r');
+lab(P.muntar,'הר מונטאר 524 מ\'','','l');
+lab(P.ubeid,'אל-עובידיה: שטח A<br><small>אסור לישראלים</small>','bad','c');
+L.control.layers(layers,{'מסלול א\'':ra,'מסלול ב\'':rb,'מסלול Waze (אסור)':bad,'שמות':labels},{position:'topright'}).addTo(map);
+L.control.scale({imperial:false}).addTo(map);
+map.fitBounds(L.latLngBounds(R.a.concat(R.b)).pad(0.05));
+
+// Live location: follow the user until they drag the map; distances to the monastery and to the nearest route.
+const status=L.control({position:'bottomleft'});
+status.onAdd=()=>{const d=L.DomUtil.create('div','status');d.dir='rtl';d.hidden=true;return d;};
+status.addTo(map);
+const box=status.getContainer();
+const say=(html,warn)=>{box.innerHTML=html;box.hidden=false;box.classList.toggle('warn',!!warn);};
+let watching=false,follow=true,me=null,acc=null,last=null;
+const near=(ll,line)=>{let m=Infinity;for(const p of line){const d=ll.distanceTo(p);if(d<m)m=d;}return m;};
+const fmt=m=>m<1000?Math.round(m)+' מ\'':(m/1000).toFixed(1)+' ק"מ';
+const btn=(title,svg,fn)=>{const c=L.control({position:'topleft'});c.onAdd=()=>{const a=L.DomUtil.create('a','leaflet-bar mapbtn');a.href='#';a.title=title;a.setAttribute('role','button');a.setAttribute('aria-label',title);a.innerHTML=svg;L.DomEvent.on(a,'click',e=>{L.DomEvent.stop(e);fn(a);});L.DomEvent.disableClickPropagation(a);return a;};c.addTo(map);return c;};
+const locSvg='<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg>';
+const fsSvg='<svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
+let locBtn=null;
+const paint=()=>{if(!locBtn)return;locBtn.classList.toggle('on',watching);locBtn.classList.toggle('follow',watching&&follow);};
+btn('המיקום שלי',locSvg,a=>{
+  locBtn=a;
+  if(!watching){watching=true;follow=true;say('מחפש מיקום...');map.locate({watch:true,enableHighAccuracy:true,setView:false,maximumAge:5000,timeout:20000});}
+  else if(!follow){follow=true;if(last)map.setView(last,Math.max(map.getZoom(),15));}
+  else{map.stopLocate();watching=false;if(me){map.removeLayer(me);map.removeLayer(acc);me=acc=null;}box.hidden=true;}
+  paint();
+});
+btn('מסך מלא',fsSvg,()=>{document.body.classList.toggle('fs');setTimeout(()=>map.invalidateSize(),50);});
+map.on('dragstart',()=>{if(watching&&follow){follow=false;paint();}});
+map.on('locationfound',e=>{
+  last=e.latlng;
+  if(!me){acc=L.circle(e.latlng,{radius:e.accuracy,color:'#1f8fff',weight:1,fillOpacity:.12,interactive:false}).addTo(map);me=L.circleMarker(e.latlng,{radius:9,color:'#fff',weight:3,fillColor:'#1f8fff',fillOpacity:1}).addTo(map);map.setView(e.latlng,Math.max(map.getZoom(),14));}
+  else{me.setLatLng(e.latlng);acc.setLatLng(e.latlng).setRadius(e.accuracy);if(follow)map.panTo(e.latlng);}
+  const dMon=e.latlng.distanceTo(P.mon),dA=near(e.latlng,R.a),dB=near(e.latlng,R.b);
+  const which=dA<=dB?['מסלול א\'',dA]:['מסלול ב\'',dB];
+  const danger=e.latlng.distanceTo(P.ubeid)<2500||near(e.latlng,R.bad)<150&&e.latlng.lng<35.32;
+  say((danger?'<b>זהירות: אתם ליד אל-עובידיה (שטח A). חזרו למסלול.</b><br>':'')+'למרסבא באוויר: <b>'+fmt(dMon)+'</b> · מ'+which[0]+': <b>'+fmt(which[1])+'</b><br><small>דיוק ±'+Math.round(e.accuracy)+' מ\''+(follow?'':' · המעקב מושהה, לחצו על כפתור המיקום')+'</small>',danger);
+});
+map.on('locationerror',e=>{watching=false;paint();say('לא ניתן לקבל מיקום. בדקו שהמיקום מופעל ושאישרתם לדפדפן גישה אליו.',true);});
+const ro=new ResizeObserver(()=>map.invalidateSize());ro.observe(el);
+}
+}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+</script>
+</body>
+</html>
